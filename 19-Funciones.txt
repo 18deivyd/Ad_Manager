@@ -1,0 +1,97 @@
+Lo más común (Puntos 1, 2, 3, 9, 10, 11, 14 y 19)
+Poco común en una sola herramienta externa (Puntos 4, 5, 6, 7 y 8 - GPOs)
+Casi inexistente en herramientas todo-en-uno (Puntos 12, 13, 15, 16, 17 y 18)
+
+Nivel 1: Identidad, Autenticación y Seguridad (Lo más crítico)
+
+    Autenticación Centralizada (Single Sign-On - SSO):
+
+        Permite que un usuario inicie sesión con una única credencial (usuario@dominio o DOMINIO\usuario) en cualquier equipo unido al dominio y acceda automáticamente a servidores de archivos, aplicaciones internas, correos e impresoras sin volver a escribir su contraseña (usando protocolos Kerberos y NTLM).
+
+    Gestión del Ciclo de Vida de Identidades (Usuarios y Grupos):
+
+        Crear, modificar, deshabilitar o eliminar cuentas de usuario de forma centralizada.
+
+        Agrupar usuarios mediante Grupos de Seguridad (para asignar permisos a recursos) y Grupos de Distribución (para listas de correo).
+
+        Delegar permisos administrativos granulares (por ejemplo, permitir que soporte técnico solo pueda restablecer contraseñas sin darles acceso de Administrador de Dominio).
+
+    Políticas de Contraseñas y Bloqueo de Cuentas:
+
+        Imponer reglas estrictas a nivel de toda la empresa: longitud mínima, complejidad (mayúsculas, números, símbolos), caducidad periódica, historial de contraseñas repetidas y bloqueo automático tras X intentos fallidos para frenar ataques de fuerza bruta.
+
+Nivel 2: Gobierno, Control y Automatización (Políticas de Grupo - GPO)
+
+    Configuración Masiva mediante GPO (Group Policy Objects):
+
+        Es una de las herramientas más potentes de AD. Permite aplicar configuraciones de seguridad y entorno a miles de computadoras y usuarios simultáneamente sin tocar cada PC físicamente.
+
+    Restricciones de Seguridad y Escritorio en Equipos Cliente:
+
+        Bloquear el acceso al Panel de Control, CMD, PowerShell o Editor del Registro a usuarios estándar.
+
+        Deshabilitar puertos USB o unidades externas para evitar fuga de información o entrada de malware.
+
+        Configurar tiempos de bloqueo automático de pantalla por inactividad y establecer fondos de pantalla o pantallas de bloqueo corporativas.
+
+    Despliegue Automatizado de Software y Scripts:
+
+        Instalar, actualizar o desinstalar programas (paquetes .msi) de forma silenciosa en todos los equipos de un departamento al iniciar sesión o encender la PC.
+
+        Ejecutar scripts de inicio/cierre de sesión (PowerShell, Batch, VBScript) para tareas de mantenimiento o configuración.
+
+    Mapeo Automático de Unidades de Red e Impresoras:
+
+        Conectar carpetas compartidas (ej. Z:\Contabilidad) e instalar impresoras de red automáticamente según el departamento o la Unidad Organizativa (OU) a la que pertenezca el usuario.
+
+    Control de Firewall y Windows Defender:
+
+        Activar, configurar y bloquear modificaciones en el Firewall de Windows y el antivirus corporativo en todos los nodos de la red desde un único punto.
+
+Nivel 3: Estructura, Infraestructura y Servicios de Red
+
+    Organización Lógica Jerárquica (Unidades Organizativas - OUs):
+
+        Estructurar la empresa en contenedores lógicos (por departamentos, sucursales o roles) para aplicar políticas y delegar administración de forma ordenada.
+
+    Control de Acceso a Recursos Compartidos (Autorización NTFS / ACL):
+
+        Gestionar quién puede leer, escribir, modificar o eliminar carpetas y archivos en servidores de archivos (File Servers) basándose en los grupos de seguridad de AD.
+
+    Integración con Aplicaciones de Terceros (LDAP / LDAPS):
+
+        Servir como fuente única de verdad para sistemas externos (como la API en Flask que estás construyendo, sistemas de tickets, ERP, firewalls, VPN, Moodle, Nextcloud, etc.) mediante consultas LDAP.
+
+    Gestión de DNS Integrado en Active Directory:
+
+        AD depende estrechamente de DNS; almacenar las zonas DNS dentro de AD permite replicación automática, actualizaciones dinámicas seguras y resolución de nombres interna para todos los servicios de la red.
+
+    Replicación y Alta Disponibilidad (Sitios y Servicios):
+
+        Sincronizar automáticamente la base de datos de AD entre múltiples Controladores de Dominio (DC) en la misma oficina o en distintas sedes geográficas, optimizando el tráfico de red entre sucursales.
+
+Nivel 4: Capacidades Complementarias y Especializadas (Servicios Adicionales de AD)
+
+    Auditoría y Trazabilidad de Eventos de Seguridad:
+
+        Registrar en los visores de eventos quién inició sesión, desde qué equipo, cuándo falló una clave, quién creó o eliminó un usuario o modificó un grupo crítico.
+
+    Entidades de Certificación Interna (AD CS - Certificate Services):
+
+        Emitir y gestionar certificados digitales internos (PKI) para habilitar HTTPS en intranets, firmar código, autenticar redes Wi-Fi empresariales (802.1X) o cifrar correos y archivos.
+
+    Sincronización con la Nube (Entra ID / Microsoft 365):
+
+        Conectar el Active Directory local (on-premise) con la nube de Microsoft mediante Entra Connect para que los usuarios usen la misma clave en su PC local, Outlook, Teams y OneDrive.
+
+    Federación de Identidades (AD FS - Federation Services):
+
+        Permitir el inicio de sesión único (SSO) hacia aplicaciones web externas o en la nube sin exponer las credenciales internas directamente.
+
+    Gestión de Derechos Digitales (AD RMS - Rights Management Services):
+
+        Proteger documentos confidenciales (Word, Excel, PDF) impidiendo que sean reenviados, impresos o copiados por usuarios no autorizados, incluso si salen de la red de la empresa.
+
+    Inventario Básico de Hardware y Objetos de Red:
+
+        Mantener un registro de todos los equipos unidos al dominio (sistema operativo, versión, nombre de host, último inicio de sesión) y publicar impresoras o carpetas compartidas en el directorio para facilitar su búsqueda por parte de los usuarios.

@@ -22,7 +22,3 @@ node_modules/
 out/
 build/
 .env.local/
-
-# adicionales 
-19-Funciones.txt
-Estructura.png
