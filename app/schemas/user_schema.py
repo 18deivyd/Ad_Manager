@@ -1,4 +1,6 @@
-from pydantic import BaseModel, EmailStr, Field
+import re 
+from typing import Optional, Literal
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 class UserCreateSchema(BaseModel):
     username: str = Field(..., min_length=3, max_length=20, description="sAMAccountName, Nombre de usuario único")
