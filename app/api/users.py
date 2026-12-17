@@ -4,7 +4,7 @@ from pydantic import ValidationError
 
 from app.services.ldap_service import LDAPService
 from app.services.mail_service import MailService
-from app.schemas.user_chema import UserCreateSchema
+from app.schemas.user_schema import UserCreateSchema
 from app.models.audit_log import AuditLog
 from app.database import db
 
