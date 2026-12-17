@@ -13,15 +13,17 @@ from ldap3 import (
 from ldap3.utils.conv import escape_filter_chars
 from ldap3.core.exceptions import LDAPException
 
+
 class LDAPServiceError(Exception):
     # Excepción de dominio para errores controlados de Active Directory.
     pass
 
+
 class LDAPService:
     # Servicio de integración con Active Directory.
     # Soporta conexión real (LDAP/LDAPS) y servidor en memoria (MOCK_SYNC) para desarrollo sin infraestructura y pruebas automatizadas.
-    
-    def __int__(self, config=None):
+
+    def __init__(self, config=None):
         self.config = config
         self._mock_server = None
 
@@ -31,14 +33,14 @@ class LDAPService:
             self._init_mock_server()
 
     def _init_mock_server(self):
-        # Crea un árbol LDAP en memoria con OUs, grupos y usuarios semilla.
+        """Crea un árbol LDAP en memoria con OUs, grupos y usuarios semilla."""
         base_dn = self.config.get('LDAP_BASE_DN', 'DC=corp,DC=local')
         domain = self.config.get('LDAP_DOMAIN', 'corp.local')
 
-        self._mock_server = Server('mock_ad-server', get_info=ALL)
+        self._mock_server = Server('mock_ad_server', get_info=ALL)
         conn = Connection(
             self._mock_server,
-            user=f'CN=Administrator, CN=Users,{base-dn}',
+            user=f'CN=Administrator,CN=Users,{base_dn}',
             password='AdminPassword123*',
             client_strategy=MOCK_SYNC,
         )
@@ -52,7 +54,7 @@ class LDAPService:
                 f'OU={ou_name},{base_dn}',
                 {'objectClass': ['top', 'organizationalUnit'], 'ou': ou_name},
             )
-        
+
         # 2. Grupos de seguridad
         admin_group_dn = f'CN=Domain Admins,CN=Users,{base_dn}'
         support_group_dn = f'CN=IT_Support,OU=Sistemas,{base_dn}'
@@ -66,7 +68,7 @@ class LDAPService:
                 'cn': 'Domain Admins',
                 'sAMAccountName': 'Domain Admins',
                 'description': 'Administradores globales del dominio',
-                'menmber': [admin_user_dn],
+                'member': [admin_user_dn],
             },
         )
         conn.strategy.add_entry(
@@ -76,7 +78,7 @@ class LDAPService:
                 'cn': 'IT_Support',
                 'sAMAccountName': 'IT_Support',
                 'description': 'Equipo de soporte técnico',
-                'menmber': [],
+                'member': [],
             },
         )
 
@@ -88,16 +90,15 @@ class LDAPService:
                 'cn': 'Admin User',
                 'sAMAccountName': 'admin',
                 'userPrincipalName': f'admin@{domain}',
-                'giveName': 'Admin',
+                'givenName': 'Admin',
                 'sn': 'User',
                 'displayName': 'Admin User',
                 'mail': f'admin@{domain}',
                 'userAccountControl': 512,
-                'userPassword': 'Admin123*'
-                'menmberOf': [admin_group_dn],
+                'userPassword': 'Admin123*',
+                'memberOf': [admin_group_dn],
             },
         )
-
         conn.strategy.add_entry(
             regular_user_dn,
             {
@@ -105,19 +106,19 @@ class LDAPService:
                 'cn': 'Juan Perez',
                 'sAMAccountName': 'jperez',
                 'userPrincipalName': f'jperez@{domain}',
-                'giveName': 'Juan',
+                'givenName': 'Juan',
                 'sn': 'Perez',
                 'displayName': 'Juan Perez',
                 'mail': f'jperez@{domain}',
                 'userAccountControl': 512,
-                'userPassword': 'User123*'
-                'menmberOf': [],
+                'userPassword': 'User123*',
+                'memberOf': [],
             },
         )
         conn.unbind()
 
     def _get_connection(self):
-        # Retorna una conexión autenticada con la cuenta de servicio (Bind User).
+        """Retorna una conexión autenticada con la cuenta de servicio (Bind User)."""
         if self.config.get('LDAP_MOCK'):
             if self._mock_server is None:
                 self._init_mock_server()
@@ -132,7 +133,7 @@ class LDAPService:
             return conn
 
         server = Server(
-            self.config['LDAP_SERVER'], 
+            self.config['LDAP_SERVER'],
             use_ssl=self.config.get('LDAP_USE_SSL', False),
             get_info=ALL,
         )
@@ -145,10 +146,13 @@ class LDAPService:
         return conn
 
     def authenticate_user(self, username: str, password: str) -> dict | None:
-        # Valida credenciales contra AD y retorna los datos básicos + grupos del usuario.
-
+        """
+        Valida credenciales contra AD y retorna los datos básicos + grupos del usuario.
+        Retorna None si las credenciales son inválidas.
+        """
         if not username or not password:
             return None
+
         user_info = self.get_user_by_username(username)
         if not user_info or not user_info['enabled']:
             return None
@@ -169,16 +173,16 @@ class LDAPService:
                 return None
 
         # En AD real: preferimos NTLM si se pasa usuario corto, o SIMPLE sobre LDAPS
-        domain = self.config.get('LDAP_DOMAIN', '') 
+        domain = self.config.get('LDAP_DOMAIN', '')
         netbios = domain.split('.')[0].upper()
-        
+
         if '\\' in username or '@' in username or 'CN=' in username.upper():
             bind_user = username
             auth_method = SIMPLE
         else:
             bind_user = f'{netbios}\\{username}'
             auth_method = NTLM
-        
+
         try:
             server = Server(
                 self.config['LDAP_SERVER'],
@@ -186,9 +190,9 @@ class LDAPService:
                 get_info=ALL,
             )
             conn = Connection(
-                server, 
-                user=bind_user, 
-                password=password, 
+                server,
+                user=bind_user,
+                password=password,
                 authentication=auth_method,
                 auto_bind=True,
             )
@@ -201,32 +205,28 @@ class LDAPService:
         safe_username = escape_filter_chars(username)
         conn = self._get_connection()
         try:
-            search_filter = f"(&(objectClass=user)(sAMAccountName={safe_username}))"
+            search_filter = f'(&(objectClass=user)(sAMAccountName={safe_username}))'
             conn.search(
                 search_base=self.config['LDAP_BASE_DN'],
                 search_filter=search_filter,
                 search_scope=SUBTREE,
                 attributes=[
-                    'sAMAccountName', 
-                    'givenName', 
-                    'sn', 
-                    'displayName', 
-                    'mail', 
-                    'userAccountControl', 
+                    'sAMAccountName',
+                    'givenName',
+                    'sn',
+                    'displayName',
+                    'mail',
+                    'userAccountControl',
                     'memberOf',
                 ],
             )
             if not conn.entries:
                 return None
-            
-            entry = conn.entries[0]
-            uac = int(entry.userAccountControl.value) if 'userAccountControl' in entry else 0
-            is_enabled = not bool(uac & 2)  # El bit 2 (ACCOUNTDISABLE) indica si está deshabilitada
 
             return self._serialize_user(conn.entries[0])
         finally:
             conn.unbind()
-        
+
     def list_users(self, query: str | None = None) -> list[dict]:
         conn = self._get_connection()
         try:
@@ -234,13 +234,13 @@ class LDAPService:
                 safe_q = escape_filter_chars(query)
                 search_filter = (
                     f'(&(objectClass=user)(|(sAMAccountName=*{safe_q}*)'
-                    f'(displayName=*{safe_q}*)(|(mail=*{safe_q}*)))'
+                    f'(displayName=*{safe_q}*)(mail=*{safe_q}*)))'
                 )
             else:
                 search_filter = '(objectClass=user)'
 
             conn.search(
-                search_base=self.config['LDAP_BASE-DN'],
+                search_base=self.config['LDAP_BASE_DN'],
                 search_filter=search_filter,
                 search_scope=SUBTREE,
                 attributes=[
@@ -258,93 +258,188 @@ class LDAPService:
             conn.unbind()
 
     def create_ad_user(
-        self, 
+        self,
         username: str,
-        givenName: str, 
-        sn: str, 
+        given_name: str,
+        sn: str,
         mail: str,
         ou_dn: str,
         initial_password: str | None = None,
     ) -> dict:
-        if sewlf.get_user_by_username(username):
-            raise LDAPServiceError(f'El usuario "{username}" ya exite en el directorio.')
-        
+        if self.get_user_by_username(username):
+            raise LDAPServiceError(f"El usuario '{username}' ya existe en el directorio.")
+
         conn = self._get_connection()
-        user_dn = f'CN={givenName} {sn},{ou_dn}'
+        user_dn = f'CN={given_name} {sn},{ou_dn}'
         domain = self.config['LDAP_DOMAIN']
 
+        # Si hay clave inicial y estamos en LDAPS o MOCK, creamos habilitado (512);
+        # si no, se crea deshabilitado (514) hasta asignar contraseña.
         can_set_pwd = bool(initial_password) and (
             self.config.get('LDAP_MOCK') or self.config.get('LDAP_USE_SSL')
         )
         uac = 512 if can_set_pwd else 514
-        
+
         attributes = {
             'objectClass': ['top', 'person', 'organizationalPerson', 'user'],
             'cn': f'{given_name} {sn}',
             'sAMAccountName': username,
-            'userPrincipalName': f"{username}@{domain}",
-            'givenName': givenName,
+            'userPrincipalName': f'{username}@{domain}',
+            'givenName': given_name,
             'sn': sn,
-            'displayName': f'{givenName} {sn}',
+            'displayName': f'{given_name} {sn}',
             'mail': mail,
             'userAccountControl': uac,
         }
-        
+
         try:
             if not conn.add(user_dn, attributes=attributes):
-                desc 0 conn.result.get('description', 'Error desconocido')
+                desc = conn.result.get('description', 'Error desconocido')
                 msg = conn.result.get('message', '')
-                raise LDAPServiceError(f'No se pudo ctrear el usuario AD: {desc} ({msg})')
+                raise LDAPServiceError(f"No se pudo crear el usuario en AD: {desc} ({msg})")
 
             if can_set_pwd:
                 self._apply_password(conn, user_dn, initial_password, must_change=True)
-            
+
             return self.get_user_by_username(username)
-        finally:       
+        finally:
             conn.unbind()
 
-    def toggle_user_state(self, username: str, enable= bool) -> dict:
+    def toggle_user_state(self, username: str, enable: bool) -> dict:
         user = self.get_user_by_username(username)
         if not user:
-            raise LDAPServiceError(f'Usuario "{username}" no encontrado.')
-        
-        current_uac = user['uac']
+            raise LDAPServiceError(f"Usuario '{username}' no encontrado.")
 
+        current_uac = user['uac']
+        # Operación bitwise: bit 2 (0x0002) = ACCOUNTDISABLE
         new_uac = (current_uac & ~2) if enable else (current_uac | 2)
 
         conn = self._get_connection()
         try:
             if not conn.modify(user['dn'], {'userAccountControl': [(MODIFY_REPLACE, [new_uac])]}):
-                raise LDAPServiceError(f'Error al cambiar estado de "{username}": {conn.result}')
+                raise LDAPServiceError(f"Error al cambiar estado de '{username}': {conn.result}")
             return self.get_user_by_username(username)
         finally:
             conn.unbind()
 
-    def rest_password(self, username: str, new_password: str, must_change: bool = True) -> bool:
-        
-            
-    @classmethod
-    def get_organizational_units(cls):
-        conn = cls._get_connection()
-        
+    def reset_password(self, username: str, new_password: str, must_change: bool = True) -> bool:
+        if not self.config.get('LDAP_MOCK') and not self.config.get('LDAP_USE_SSL'):
+            raise LDAPServiceError(
+                "Active Directory requiere conexión segura LDAPS (SSL) para cambiar contraseñas."
+            )
+
+        user = self.get_user_by_username(username)
+        if not user:
+            raise LDAPServiceError(f"Usuario '{username}' no encontrado.")
+
+        conn = self._get_connection()
         try:
-            search_filter = '(objectClass=organizationalUnit)'
+            self._apply_password(conn, user['dn'], new_password, must_change=must_change)
+            return True
+        finally:
+            conn.unbind()
+
+    def _apply_password(self, conn: Connection, user_dn: str, password: str, must_change: bool):
+        if self.config.get('LDAP_MOCK'):
+            changes = {'userPassword': [(MODIFY_REPLACE, [password])]}
+            if must_change:
+                changes['pwdLastSet'] = [(MODIFY_REPLACE, [0])]
+            if not conn.modify(user_dn, changes):
+                raise LDAPServiceError(f"Error simulando cambio de contraseña: {conn.result}")
+            return
+
+        # En Active Directory real, unicodePwd exige UTF-16LE envuelto en comillas dobles
+        encoded_pwd = f'"{password}"'.encode('utf-16-le')
+        changes = {'unicodePwd': [(MODIFY_REPLACE, [encoded_pwd])]}
+        if must_change:
+            changes['pwdLastSet'] = [(MODIFY_REPLACE, [0])]
+
+        if not conn.modify(user_dn, changes):
+            raise LDAPServiceError(
+                f"AD rechazó la contraseña (verifica políticas de complejidad): {conn.result}"
+            )
+
+    def get_organizational_units(self) -> list[dict]:
+        conn = self._get_connection()
+        try:
             conn.search(
-                search_base=current_app.config['LDAP_BASE_DN'],
-                search_filter=search_filter,
-                attributes=['ou', 'distinguishedName']
+                search_base=self.config['LDAP_BASE_DN'],
+                search_filter='(objectClass=organizationalUnit)',
+                search_scope=SUBTREE,
+                attributes=['ou'],
             )
             ous = []
-            
             for entry in conn.entries:
                 ou_val = entry.ou.value if 'ou' in entry else ''
                 if isinstance(ou_val, (list, tuple)):
                     ou_val = ou_val[0] if ou_val else ''
-                    
-                ous.append({
-                    'ou': ou_val, 
-                    'dn': entry.entry_dn
-                })
+                ous.append({'ou': ou_val, 'dn': entry.entry_dn})
             return ous
         finally:
             conn.unbind()
+
+    def list_groups(self) -> list[dict]:
+        conn = self._get_connection()
+        try:
+            conn.search(
+                search_base=self.config['LDAP_BASE_DN'],
+                search_filter='(objectClass=group)',
+                search_scope=SUBTREE,
+                attributes=['cn', 'sAMAccountName', 'description', 'member'],
+            )
+            groups = []
+            for entry in conn.entries:
+                members = entry.member.values if 'member' in entry else []
+                groups.append({
+                    'name': entry.cn.value if 'cn' in entry else '',
+                    'sam_account_name': entry.sAMAccountName.value if 'sAMAccountName' in entry else '',
+                    'description': entry.description.value if 'description' in entry else '',
+                    'dn': entry.entry_dn,
+                    'members_count': len(members),
+                    'members': list(members),
+                })
+            return groups
+        finally:
+            conn.unbind()
+
+    def manage_group_member(self, group_dn: str, username: str, action: str = 'add') -> bool:
+        user = self.get_user_by_username(username)
+        if not user:
+            raise LDAPServiceError(f"Usuario '{username}' no encontrado.")
+
+        op = MODIFY_ADD if action == 'add' else MODIFY_DELETE
+        conn = self._get_connection()
+        try:
+            if not conn.modify(group_dn, {'member': [(op, [user['dn']])]}):
+                raise LDAPServiceError(
+                    f"No se pudo {'agregar' if action == 'add' else 'remover'} miembro: {conn.result}"
+                )
+            # Sincronizamos memberOf en modo MOCK (AD real lo hace automáticamente)
+            if self.config.get('LDAP_MOCK'):
+                conn.modify(user['dn'], {'memberOf': [(op, [group_dn])]})
+            return True
+        finally:
+            conn.unbind()
+
+    @staticmethod
+    def _serialize_user(entry) -> dict:
+        uac = int(entry.userAccountControl.value) if 'userAccountControl' in entry else 512
+        is_enabled = not bool(uac & 2)
+        raw_groups = entry.memberOf.values if 'memberOf' in entry else []
+        # Extraemos el CN limpio de cada DN de grupo (ej. "CN=Domain Admins,..." -> "Domain Admins")
+        group_names = [
+            dn.split(',')[0].replace('CN=', '').replace('cn=', '')
+            for dn in raw_groups
+        ]
+
+        return {
+            'username': entry.sAMAccountName.value,
+            'givenName': entry.givenName.value if 'givenName' in entry else '',
+            'sn': entry.sn.value if 'sn' in entry else '',
+            'displayName': entry.displayName.value if 'displayName' in entry else '',
+            'mail': entry.mail.value if 'mail' in entry else '',
+            'enabled': is_enabled,
+            'uac': uac,
+            'groups': group_names,
+            'dn': entry.entry_dn,
+        }
