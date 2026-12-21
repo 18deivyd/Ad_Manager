@@ -25,7 +25,13 @@ def test_login_forbidden_for_regular_user(client):
     assert resp.status_code == 403
 
 
-def test_create_get_disable_enable_user_lefcycle(client, auth_headers):
+def test_create_get_disable_enable_user_lifecycle(client, auth_headers):
     payload ={
-        'username': 'mlopez,'
+        'username': 'mlopez,',
+        'giveName': 'Maria',
+        'sn': 'Lopez',
+        'mail': 'mlopez@corp.local',
+        'ou_dn': 'OU=Sistemas,DC=corp,DC=local',
+        'initial_password': 'Password123*',
     }
+    
