@@ -2,8 +2,10 @@ import os
 from flask import Flask
 from flask_jwt_extended import JWTManager
 from app.config import config_by_name
+from app.api.audit import audit_bp
 from app.database import db
 
+app.register_blueprint(audit_bp)
 jwt = JWTManager()
 
 
