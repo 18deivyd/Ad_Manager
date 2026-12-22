@@ -42,20 +42,30 @@ class LDAPService:
         cfg = self.config or {}
         base_dn = cfg.get('LDAP_BASE_DN', 'DC=corp,DC=local')
         domain = cfg.get('LDAP_DOMAIN', 'corp.local')
+        admin_bind_dn = f'CN=Administrator,CN=Users,{base_dn}'
 
         self._mock_server = Server('mock_ad_server', get_info=ALL)
         conn = Connection(
             self._mock_server,
-            user=f'CN=Administrator,CN=Users,{base_dn}',
+            user=admin_bind_dn,
             password=MOCK_ADMIN_PASSWORD,
             client_strategy=MOCK_SYNC,
-            auto_bind=True,
+        )
+
+        # 1. Estructura base, cuenta de servicio para bind mock y OUs
+        conn.strategy.add_entry(base_dn, {'objectClass': ['top', 'domain']})
+        conn.strategy.add_entry(f'CN=Users,{base_dn}', {'objectClass': ['top', 'container'], 'cn': 'Users'})
+        conn.strategy.add_entry(
+            admin_bind_dn,
+            {
+                'objectClass': ['top', 'person', 'organizationalPerson', 'user'],
+                'cn': 'Administrator',
+                'sAMAccountName': 'Administrator',
+                'userPassword': MOCK_ADMIN_PASSWORD,
+            },
         )
         conn.bind()
 
-        # 1. Estructura base y OUs
-        conn.strategy.add_entry(base_dn, {'objectClass': ['top', 'domain']})
-        conn.strategy.add_entry(f'CN=Users,{base_dn}', {'objectClass': ['top', 'container'], 'cn': 'Users'})
         for ou_name in ['Sistemas', 'Administracion', 'Ventas']:
             conn.strategy.add_entry(
                 f'OU={ou_name},{base_dn}',
@@ -136,8 +146,9 @@ class LDAPService:
                 user=f'CN=Administrator,CN=Users,{base_dn}',
                 password=MOCK_ADMIN_PASSWORD,
                 client_strategy=MOCK_SYNC,
-                auto_bind=True,
             )
+            if not conn.bind():
+                raise LDAPServiceError(f"No se pudo enlazar conexión MOCK_SYNC: {conn.result}")
             return conn
 
         try:
