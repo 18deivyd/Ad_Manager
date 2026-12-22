@@ -191,8 +191,9 @@ class LDAPService:
                     user=user_info['dn'],
                     password=password,
                     client_strategy=MOCK_SYNC,
-                    auto_bind=True,
                 )
+                if not conn.bind():
+                    return None
                 conn.unbind()
                 return user_info
             except LDAPException:
