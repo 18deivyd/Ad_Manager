@@ -48,7 +48,7 @@ class DevelopmentConfig(BaseConfig):
 class TestingConfig(BaseConfig):
     TESTING = True
     SECRET_KEY = 'test-secret-key'
-    JWT_SECRET_KEY = 'test-jwt-secret-key'
+    JWT_SECRET_KEY = 'test-jwt-secret-key-with-at-least-32-bytes'
     SQLALCHEMY_DATABASE_URI = 'sqlite:///:memory:'
     LDAP_MOCK = True
     LDAP_DOMAIN = 'corp.local'
