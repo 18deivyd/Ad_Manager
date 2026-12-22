@@ -49,6 +49,7 @@ class LDAPService:
             user=f'CN=Administrator,CN=Users,{base_dn}',
             password=MOCK_ADMIN_PASSWORD,
             client_strategy=MOCK_SYNC,
+            auto_bind=True,
         )
         conn.bind()
 

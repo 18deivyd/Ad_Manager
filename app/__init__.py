@@ -3,7 +3,7 @@ from flask import Flask
 from flask_jwt_extended import JWTManager
 from app.config import config_by_name
 from app.database import db
-from app.services import jwt, ldap_service 
+from app.extensions import jwt, ldap_service 
 
 
 def create_app(config_name=None):

@@ -1,7 +1,7 @@
 import pytest
 from app import create_app
 from app.database import db
-from app.services import ldap_service
+from app.extensions import ldap_service 
 
 
 @pytest.fixture
