@@ -30,7 +30,7 @@ def test_create_get_disable_enable_user_lifecycle(client, auth_headers):
         'username': 'mlopez',
         'givenName': 'Maria',
         'sn': 'Lopez',
-        'mail': 'mlopez@corp.local',
+        'mail': 'mlopez@example.com',
         'ou_dn': 'OU=Sistemas,DC=corp,DC=local',
         'initial_password': 'Password123*',
     }
@@ -40,7 +40,7 @@ def test_create_get_disable_enable_user_lifecycle(client, auth_headers):
 
     get_resp = client.get('/api/v1/users/mlopez', headers=auth_headers)
     assert get_resp.status_code == 200
-    assert get_resp.get_json()['mail'] == 'mlopez@corp.local'
+    assert get_resp.get_json()['mail'] == 'mlopez@example.com'
 
     disable_resp = client.put('/api/v1/users/mlopez/disable', headers=auth_headers)
     assert disable_resp.status_code == 200

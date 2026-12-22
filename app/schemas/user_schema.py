@@ -12,7 +12,7 @@ class UserCreateSchema(BaseModel):
     username: str = Field(..., min_length=3, max_length=20, description="sAMAccountName único")
     givenName: str = Field(..., min_length=2, max_length=50)
     sn: str = Field(..., min_length=2, max_length=50)
-    mail: EmailStr
+    mail: str
     ou_dn: str = Field(..., min_length=5, description="DN de la Unidad Organizativa destino")
     initial_password: Optional[str] = Field(None, min_length=8, max_length=128)
 
