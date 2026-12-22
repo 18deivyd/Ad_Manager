@@ -13,6 +13,7 @@ def app():
         yield app
         db.session.remove()
         db.drop_all()
+        db.engine.dispose()  # Cierra el pool de conexiones de SQLite y elimina ResourceWarning
 
 
 @pytest.fixture

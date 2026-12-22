@@ -2,11 +2,9 @@ import os
 from flask import Flask
 from flask_jwt_extended import JWTManager
 from app.config import config_by_name
-from app.api.audit import audit_bp
 from app.database import db
-
-app.register_blueprint(audit_bp)
-jwt = JWTManager()
+from app.extensions import jwt
+from app.services.ldap_service import ldap_service 
 
 
 def create_app(config_name=None):
@@ -25,10 +23,18 @@ def create_app(config_name=None):
     db.init_app(app)
     jwt.init_app(app)
 
-    from app.api.auth import auth_bp
-    from app.api.users import users_bp
-    from app.api.groups import group_bp
+    # 2. Inicializa ldap_service justo después de jwt.init_app(app)
+    ldap_service.init_app(app)
 
+    # Importar modelos antes de create_all() para asegurar que SQLAlchemy registre sus tablas
+    from app.models import audit_log  # noqa: F401
+
+    from app.api.audit import audit_bp
+    from app.api.auth import auth_bp
+    from app.api.groups import group_bp
+    from app.api.users import users_bp
+
+    app.register_blueprint(audit_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(users_bp)
     app.register_blueprint(group_bp)

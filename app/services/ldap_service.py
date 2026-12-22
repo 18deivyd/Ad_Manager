@@ -11,8 +11,13 @@ from ldap3 import (
     MODIFY_DELETE,
 )
 from ldap3.utils.conv import escape_filter_chars
+from ldap3.utils.dn import escape_rdn
 from ldap3.core.exceptions import LDAPException
 
+# Constantes solo para entorno de desarrollo y pruebas con servidor MOCK_SYNC en memoria
+MOCK_ADMIN_PASSWORD = 'AdminPassword123*'
+MOCK_SEED_ADMIN_PASSWORD = 'Admin123*'
+MOCK_SEED_USER_PASSWORD = 'User123*'
 
 class LDAPServiceError(Exception):
     # Excepción de dominio para errores controlados de Active Directory.
@@ -24,7 +29,7 @@ class LDAPService:
     # Soporta conexión real (LDAP/LDAPS) y servidor en memoria (MOCK_SYNC) para desarrollo sin infraestructura y pruebas automatizadas.
 
     def __init__(self, config=None):
-        self.config = config
+        self.config = config or {}
         self._mock_server = None
 
     def init_app(self, app):
@@ -34,14 +39,15 @@ class LDAPService:
 
     def _init_mock_server(self):
         """Crea un árbol LDAP en memoria con OUs, grupos y usuarios semilla."""
-        base_dn = self.config.get('LDAP_BASE_DN', 'DC=corp,DC=local')
-        domain = self.config.get('LDAP_DOMAIN', 'corp.local')
+        cfg = self.config or {}
+        base_dn = cfg.get('LDAP_BASE_DN', 'DC=corp,DC=local')
+        domain = cfg.get('LDAP_DOMAIN', 'corp.local')
 
         self._mock_server = Server('mock_ad_server', get_info=ALL)
         conn = Connection(
             self._mock_server,
             user=f'CN=Administrator,CN=Users,{base_dn}',
-            password='AdminPassword123*',
+            password=MOCK_ADMIN_PASSWORD,
             client_strategy=MOCK_SYNC,
         )
         conn.bind()
@@ -95,7 +101,7 @@ class LDAPService:
                 'displayName': 'Admin User',
                 'mail': f'admin@{domain}',
                 'userAccountControl': 512,
-                'userPassword': 'Admin123*',
+                'userPassword': MOCK_SEED_ADMIN_PASSWORD,
                 'memberOf': [admin_group_dn],
             },
         )
@@ -111,7 +117,7 @@ class LDAPService:
                 'displayName': 'Juan Perez',
                 'mail': f'jperez@{domain}',
                 'userAccountControl': 512,
-                'userPassword': 'User123*',
+                'userPassword': MOCK_SEED_USER_PASSWORD,
                 'memberOf': [],
             },
         )
@@ -119,31 +125,37 @@ class LDAPService:
 
     def _get_connection(self):
         """Retorna una conexión autenticada con la cuenta de servicio (Bind User)."""
-        if self.config.get('LDAP_MOCK'):
+        cfg = self.config or {}
+        if cfg.get('LDAP_MOCK'):
             if self._mock_server is None:
                 self._init_mock_server()
-            base_dn = self.config.get('LDAP_BASE_DN', 'DC=corp,DC=local')
+            base_dn = cfg.get('LDAP_BASE_DN', 'DC=corp,DC=local')
             conn = Connection(
                 self._mock_server,
                 user=f'CN=Administrator,CN=Users,{base_dn}',
-                password='AdminPassword123*',
+                password=MOCK_ADMIN_PASSWORD,
                 client_strategy=MOCK_SYNC,
                 auto_bind=True,
             )
             return conn
 
-        server = Server(
-            self.config['LDAP_SERVER'],
-            use_ssl=self.config.get('LDAP_USE_SSL', False),
-            get_info=ALL,
-        )
-        conn = Connection(
-            server,
-            user=self.config['LDAP_BIND_USER'],
-            password=self.config['LDAP_BIND_PASSWORD'],
-            auto_bind=True,
-        )
-        return conn
+        try:
+            server = Server(
+                cfg['LDAP_SERVER'],
+                use_ssl=cfg.get('LDAP_USE_SSL', False),
+                get_info=ALL,
+            )
+            conn = Connection(
+                server,
+                user=cfg['LDAP_BIND_USER'],
+                password=cfg['LDAP_BIND_PASSWORD'],
+                auto_bind=True,
+            )
+            return conn
+        except KeyError as e:
+            raise LDAPServiceError(f"Configuración LDAP incompleta, falta: {e}") from e
+        except LDAPException as e:
+            raise LDAPServiceError(f"No se pudo conectar al servidor LDAP: {e}") from e
 
     def authenticate_user(self, username: str, password: str) -> dict | None:
         """
@@ -157,8 +169,10 @@ class LDAPService:
         if not user_info or not user_info['enabled']:
             return None
 
+        cfg = self.config or {}
+
         # En modo MOCK validamos el bind directo contra el DN encontrado
-        if self.config.get('LDAP_MOCK'):
+        if cfg.get('LDAP_MOCK'):
             try:
                 conn = Connection(
                     self._mock_server,
@@ -173,7 +187,7 @@ class LDAPService:
                 return None
 
         # En AD real: preferimos NTLM si se pasa usuario corto, o SIMPLE sobre LDAPS
-        domain = self.config.get('LDAP_DOMAIN', '')
+        domain = cfg.get('LDAP_DOMAIN', '')
         netbios = domain.split('.')[0].upper()
 
         if '\\' in username or '@' in username or 'CN=' in username.upper():
@@ -185,8 +199,8 @@ class LDAPService:
 
         try:
             server = Server(
-                self.config['LDAP_SERVER'],
-                use_ssl=self.config.get('LDAP_USE_SSL', False),
+                cfg['LDAP_SERVER'],
+                use_ssl=cfg.get('LDAP_USE_SSL', False),
                 get_info=ALL,
             )
             conn = Connection(
@@ -198,16 +212,21 @@ class LDAPService:
             )
             conn.unbind()
             return user_info
-        except LDAPException:
+        except (LDAPException, KeyError):
             return None
 
     def get_user_by_username(self, username: str) -> dict | None:
+        cfg = self.config or {}
+        base_dn = cfg.get('LDAP_BASE_DN')
+        if not base_dn:
+            raise LDAPServiceError("Falta la configuración 'LDAP_BASE_DN'.")
+
         safe_username = escape_filter_chars(username)
         conn = self._get_connection()
         try:
             search_filter = f'(&(objectClass=user)(sAMAccountName={safe_username}))'
             conn.search(
-                search_base=self.config['LDAP_BASE_DN'],
+                search_base=base_dn,
                 search_filter=search_filter,
                 search_scope=SUBTREE,
                 attributes=[
@@ -224,10 +243,13 @@ class LDAPService:
                 return None
 
             return self._serialize_user(conn.entries[0])
+        except LDAPException as e:
+            raise LDAPServiceError(f"Error consultando el usuario '{username}': {e}") from e
         finally:
             conn.unbind()
 
     def list_users(self, query: str | None = None) -> list[dict]:
+        cfg = self.config or {}
         conn = self._get_connection()
         try:
             if query:
@@ -240,7 +262,7 @@ class LDAPService:
                 search_filter = '(objectClass=user)'
 
             conn.search(
-                search_base=self.config['LDAP_BASE_DN'],
+                search_base=cfg['LDAP_BASE_DN'],
                 search_filter=search_filter,
                 search_scope=SUBTREE,
                 attributes=[
@@ -269,25 +291,28 @@ class LDAPService:
         if self.get_user_by_username(username):
             raise LDAPServiceError(f"El usuario '{username}' ya existe en el directorio.")
 
+        cfg = self.config or {}
         conn = self._get_connection()
-        user_dn = f'CN={given_name} {sn},{ou_dn}'
-        domain = self.config['LDAP_DOMAIN']
+        full_name = f'{given_name} {sn}'.strip()
+        safe_cn = escape_rdn(full_name)
+        user_dn = f'CN={safe_cn},{ou_dn}'
+        domain = cfg['LDAP_DOMAIN']
 
         # Si hay clave inicial y estamos en LDAPS o MOCK, creamos habilitado (512);
         # si no, se crea deshabilitado (514) hasta asignar contraseña.
         can_set_pwd = bool(initial_password) and (
-            self.config.get('LDAP_MOCK') or self.config.get('LDAP_USE_SSL')
+            cfg.get('LDAP_MOCK') or cfg.get('LDAP_USE_SSL')
         )
         uac = 512 if can_set_pwd else 514
 
         attributes = {
             'objectClass': ['top', 'person', 'organizationalPerson', 'user'],
-            'cn': f'{given_name} {sn}',
+            'cn': full_name,
             'sAMAccountName': username,
             'userPrincipalName': f'{username}@{domain}',
             'givenName': given_name,
             'sn': sn,
-            'displayName': f'{given_name} {sn}',
+            'displayName': full_name,
             'mail': mail,
             'userAccountControl': uac,
         }
@@ -323,7 +348,8 @@ class LDAPService:
             conn.unbind()
 
     def reset_password(self, username: str, new_password: str, must_change: bool = True) -> bool:
-        if not self.config.get('LDAP_MOCK') and not self.config.get('LDAP_USE_SSL'):
+        cfg = self.config or {}
+        if not cfg.get('LDAP_MOCK') and not cfg.get('LDAP_USE_SSL'):
             raise LDAPServiceError(
                 "Active Directory requiere conexión segura LDAPS (SSL) para cambiar contraseñas."
             )
@@ -340,7 +366,8 @@ class LDAPService:
             conn.unbind()
 
     def _apply_password(self, conn: Connection, user_dn: str, password: str, must_change: bool):
-        if self.config.get('LDAP_MOCK'):
+        cfg = self.config or {}
+        if cfg.get('LDAP_MOCK'):
             changes = {'userPassword': [(MODIFY_REPLACE, [password])]}
             if must_change:
                 changes['pwdLastSet'] = [(MODIFY_REPLACE, [0])]
@@ -360,10 +387,11 @@ class LDAPService:
             )
 
     def get_organizational_units(self) -> list[dict]:
+        cfg = self.config or {}
         conn = self._get_connection()
         try:
             conn.search(
-                search_base=self.config['LDAP_BASE_DN'],
+                search_base=cfg['LDAP_BASE_DN'],
                 search_filter='(objectClass=organizationalUnit)',
                 search_scope=SUBTREE,
                 attributes=['ou'],
@@ -379,10 +407,11 @@ class LDAPService:
             conn.unbind()
 
     def list_groups(self) -> list[dict]:
+        cfg = self.config or {}
         conn = self._get_connection()
         try:
             conn.search(
-                search_base=self.config['LDAP_BASE_DN'],
+                search_base=cfg['LDAP_BASE_DN'],
                 search_filter='(objectClass=group)',
                 search_scope=SUBTREE,
                 attributes=['cn', 'sAMAccountName', 'description', 'member'],
@@ -403,10 +432,14 @@ class LDAPService:
             conn.unbind()
 
     def manage_group_member(self, group_dn: str, username: str, action: str = 'add') -> bool:
+        if action not in ('add', 'remove'):
+            raise LDAPServiceError(f"Acción inválida '{action}'. Usa 'add' o 'remove'.")
+
         user = self.get_user_by_username(username)
         if not user:
             raise LDAPServiceError(f"Usuario '{username}' no encontrado.")
 
+        cfg = self.config or {}
         op = MODIFY_ADD if action == 'add' else MODIFY_DELETE
         conn = self._get_connection()
         try:
@@ -414,9 +447,27 @@ class LDAPService:
                 raise LDAPServiceError(
                     f"No se pudo {'agregar' if action == 'add' else 'remover'} miembro: {conn.result}"
                 )
+
             # Sincronizamos memberOf en modo MOCK (AD real lo hace automáticamente)
-            if self.config.get('LDAP_MOCK'):
-                conn.modify(user['dn'], {'memberOf': [(op, [group_dn])]})
+            if cfg.get('LDAP_MOCK'):
+                conn.search(
+                    search_base=user['dn'],
+                    search_filter='(objectClass=user)',
+                    attributes=['memberOf'],
+                )
+                current_member_of = (
+                    list(conn.entries[0].memberOf.values)
+                    if conn.entries and 'memberOf' in conn.entries[0]
+                    else []
+                )
+                should_sync = (
+                    (action == 'add' and group_dn not in current_member_of)
+                    or (action == 'remove' and group_dn in current_member_of)
+                )
+                if should_sync and not conn.modify(user['dn'], {'memberOf': [(op, [group_dn])]}):
+                    raise LDAPServiceError(
+                        f"No se pudo sincronizar 'memberOf' en mock para '{username}': {conn.result}"
+                    )
             return True
         finally:
             conn.unbind()
