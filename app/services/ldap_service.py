@@ -487,7 +487,8 @@ class LDAPService:
 
     @staticmethod
     def _serialize_user(entry) -> dict:
-        uac = int(entry.userAccountControl.value) if 'userAccountControl' in entry else 512
+        raw_uac = entry.userAccountControl.value if "userAccountControl" in entry else None
+        uac = int(raw_uac) if raw_uac is not None else 512
         is_enabled = not bool(uac & 2)
         raw_groups = entry.memberOf.values if 'memberOf' in entry else []
         # Extraemos el CN limpio de cada DN de grupo (ej. "CN=Domain Admins,..." -> "Domain Admins")
