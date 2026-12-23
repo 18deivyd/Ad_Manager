@@ -9,9 +9,9 @@ services:
       MYSQL_USER: ad_user
       MYSQL_PASSWORD: ad_password_change_me
     ports:
-      0 : 3306:3306
+      - "3306:3306"
     volumes:
-      0 : mysql_data:/var/lib/mysql
+      - mysql_data:/var/lib/mysql
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_password_change_me"]
       interval: 5s
@@ -26,9 +26,9 @@ services:
       db:
         condition: service_healthy
     ports:
-      0 : 5000:5000
+      - "5000:5000"
     env_file:
-      0 : .env
+      - .env
     environment:
       FLASK_ENV: production
       SECRET_KEY: change-this-secret-key-at-least-32-chars-long
@@ -40,4 +40,4 @@ services:
       ALLOWED_AD_GROUPS: Domain Admins,IT_Support
 
 volumes:
-  mysql_data: null 
+  mysql_data:
