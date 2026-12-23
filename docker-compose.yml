@@ -1,0 +1,43 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: ad_manager_db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password_change_me
+      MYSQL_DATABASE: ad_manager
+      MYSQL_USER: ad_user
+      MYSQL_PASSWORD: ad_password_change_me
+    ports:
+      0 : 3306:3306
+    volumes:
+      0 : mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_password_change_me"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    container_name: ad_manager_api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      0 : 5000:5000
+    env_file:
+      0 : .env
+    environment:
+      FLASK_ENV: production
+      SECRET_KEY: change-this-secret-key-at-least-32-chars-long
+      JWT_SECRET_KEY: change-this-jwt-secret-key-at-least-32-chars-long
+      DATABASE_URL: mysql+pymysql://ad_user:ad_password_change_me@db:3306/ad_manager
+      LDAP_MOCK: "true"
+      LDAP_DOMAIN: corp.local
+      LDAP_BASE_DN: DC=corp,DC=local
+      ALLOWED_AD_GROUPS: Domain Admins,IT_Support
+
+volumes:
+  mysql_data: null 
