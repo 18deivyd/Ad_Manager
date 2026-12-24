@@ -38,6 +38,7 @@ services:
       LDAP_DOMAIN: corp.local
       LDAP_BASE_DN: DC=corp,DC=local
       ALLOWED_AD_GROUPS: Domain Admins,IT_Support
+      CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
 
 volumes:
   mysql_data:

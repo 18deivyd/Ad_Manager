@@ -37,6 +37,10 @@ class BaseConfig:
     MAIL_PASSWORD = os.getenv('MAIL_PASSWORD', '')
     MAIL_DEFAULT_SENDER = os.getenv('MAIL_DEFAULT_SENDER', 'noreply@example.com')
 
+    # CORS (orígenes permitidos separados por coma para el frontend)
+    _raw_origins = os.getenv('CORS_ORIGINS', 'http://localhost:3000,http://127.0.0.1:3000')
+    CORS_ORIGINS = [origin.strip() for origin in _raw_origins.split(',') if origin.strip()]
+
 
 class DevelopmentConfig(BaseConfig):
     DEBUG = True

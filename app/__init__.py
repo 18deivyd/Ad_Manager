@@ -1,5 +1,6 @@
 import os
 from flask import Flask
+from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from app.config import config_by_name
 from app.database import db
@@ -25,6 +26,18 @@ def create_app(config_name=None):
     # 2. Inicializa ldap_service justo después de jwt.init_app(app)
     ldap_service.init_app(app)
 
+    CORS(
+        app,
+        resources={
+            r"/api/*": {
+                "origins": app.config['CORS_ORIGINS'],
+                "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+                "allow_headers": ["Content-Type", "Authorization"],
+                "supports_credentials": True,
+            }
+        },
+    )
+ 
     # Importar modelos antes de create_all() para asegurar que SQLAlchemy registre sus tablas
     from app.models import audit_log  # noqa: F401
 
