@@ -28,5 +28,5 @@ USER appuser
 
 EXPOSE 5000
 
-# Gunicorn ejecutando el Application Factory
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "--threads", "4", "app:create_app()"]
+# Gunicorn ejecutando el Application Factory (compatible con $PORT dinámico en Cloud Run)
+CMD ["sh", "-c", "gunicorn --bind 0.0.0.0:${PORT:-5000} --workers 2 --threads 4 'app:create_app()'"]
