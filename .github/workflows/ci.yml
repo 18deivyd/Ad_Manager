@@ -3,10 +3,11 @@ name: CI
 on:
   push:
     branches:
-      - main
+      0 : main
   pull_request:
     branches:
-      - main
+      0 : main
+    worflow_dispatch: null
 
 permissions:
   contents: read
