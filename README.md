@@ -1,4 +1,6 @@
 # Ad_Manager
+#### Video Demo: https://youtu.be/n7hkooMebKc
+#### Description:
 
 [![CI](https://github.com/18deivyd/Ad_Manager/actions/workflows/ci.yml/badge.svg)](https://github.com/18deivyd/Ad_Manager/actions/workflows/ci.yml)
 
@@ -249,3 +251,15 @@ gcloud run deploy ad-manager-api \
 > - Se utiliza el delimitador `^@^` en `--set-env-vars` para pasar correctamente valores con comas como `ALLOWED_AD_GROUPS` y `CORS_ORIGINS`.
 > - En modo demo, `DATABASE_URL=sqlite:////tmp/ad_manager.db` almacena los logs de auditoría de forma efímera por instancia (se reinician al reciclar el contenedor).
 > - Para entornos productivos persistentes, sustituye `DATABASE_URL` por una instancia administrada de **Cloud SQL (MySQL 8.0)** o una base de datos externa (`mysql+pymysql://<usuario>:<password>@<host>:3306/ad_manager`), configura `LDAP_MOCK=false` junto con `LDAP_SERVER=ldaps://dc01.corp.local` / `LDAP_USE_SSL=true`, y gestiona secretos con **Google Cloud Secret Manager** (`--set-secrets`).
+
+---
+
+## Author
+
+- **Name:** Deivy Delgado
+- **GitHub:** [@18deivyd](https://github.com/18deivyd)
+- **edX:** `deivy_delgado`
+- **Location:** Caracas, Venezuela
+- **Course:** Harvard CS50x (2026)
+
+*Note: AI tools (such as Gemini) were used as a productivity aid for code review, debugging test/build configurations, and documentation; the architecture, implementation, and verification of the project remain my own work.*
